@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batting Test</title>
+<style>
+:root{--board:#17352a;--board2:#0f251d;--chalk:#fff6d6;--gold:#ffc93c;--red:#d62839;--dim:#a9c4b4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--board2);color:var(--chalk);font-family:"Avenir Next","Trebuchet MS",sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:2px solid #3c6552;background:var(--board);border-radius:10px;padding:9px 14px;font-weight:600;min-height:44px}
+button:hover{border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1b1b12}
+.num{font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:14px 18px;gap:12px;pointer-events:none}
+#hud>div{background:var(--board2);border:3px solid #3c6552;border-radius:12px;padding:8px 16px}
+#score{font-size:44px;line-height:1}
+#sub{font-size:15px;color:var(--dim)}
+#balls{display:flex;gap:6px;flex-wrap:wrap;max-width:44vw;align-items:center;min-height:40px}
+#balls i{font-style:normal;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#28503f;font-size:17px}
+#balls i.b4{background:#2f7fd8}#balls i.b6{background:var(--gold);color:#1b1b12}#balls i.w{background:var(--red)}
+#link{font-size:15px;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--red);flex:none}.on .dot{background:#4be08a}
+#big{position:fixed;left:0;right:0;top:max(84px,11%);text-align:center;pointer-events:none;opacity:0;text-shadow:0 5px 0 #0008}
+#big b{display:block;font-size:min(13vw,14vh);line-height:.95}
+#big span{font-size:26px;font-weight:700;background:var(--board2);padding:4px 16px;border-radius:9px;text-shadow:none}
+#big.show{opacity:1;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3)}}
+#duck{position:fixed;bottom:9%;left:0;font-size:min(22vw,200px);pointer-events:none;visibility:hidden}
+#duck.waddle{visibility:visible;animation:walk 3s linear forwards}
+@keyframes walk{0%{transform:translateX(100vw) rotate(-8deg)}20%{transform:translateX(76vw) rotate(8deg)}40%{transform:translateX(52vw) rotate(-8deg)}60%{transform:translateX(28vw) rotate(8deg)}80%{transform:translateX(4vw) rotate(-8deg)}100%{transform:translateX(-30vw) rotate(8deg)}}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:10px;background:#0f251de8}
+.panel{position:fixed;inset:0;overflow:auto;background:#0b1d16d9;display:flex;padding:18px}
+.card{margin:auto;width:min(980px,100%);background:var(--board2);border:4px solid #3c6552;border-radius:18px;padding:22px 26px}
+h1{margin:0 0 4px;font-size:40px;line-height:1.05}
+h2{font-size:17px;margin:16px 0 7px;color:var(--gold)}
+p{margin:4px 0;color:var(--dim)}
+.row{display:flex;gap:9px;flex-wrap:wrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:0 28px}
+.bow{flex:1 1 150px;text-align:left}.bow b{display:block;font-size:22px}.bow small{font-weight:500}
+.go{background:var(--red);border-color:var(--red);color:#fff;font-size:23px;padding:12px 34px}
+.end{display:flex;gap:12px;align-items:center;margin:14px -26px -22px;padding:12px 26px;flex-wrap:wrap;position:sticky;bottom:-18px;background:var(--board2);border-top:2px solid #3c6552;border-radius:0 0 14px 14px}
+#balls:empty{display:none!important}
+#live{width:100%;height:190px;display:block;background:#2c6b45;border-radius:10px;margin-bottom:8px}
+#meter{height:14px;background:#28503f;border-radius:7px;overflow:hidden;margin:7px 0}#meter div{height:100%;width:0;background:var(--gold)}
+input[type=range]{width:100%;accent-color:var(--gold);height:28px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px;margin:14px 0}
+.stats div{background:var(--board);border-radius:10px;padding:9px 12px}.stats b{display:block;font-size:34px;line-height:1.05}.stats span{font-size:14px;color:var(--dim)}
+#chart{width:100%;height:auto;background:var(--board);border-radius:10px}
+#tip{font-size:19px;color:var(--chalk);margin-top:10px}
+@media(max-width:700px){#score{font-size:30px}h1{font-size:30px}#balls{max-width:38vw}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){#big.show{animation:none}#duck.waddle{animation:none;transform:translateX(40vw)}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Cricket pitch seen from behind the batter"></canvas>
+<div id="hud" hidden>
+  <div><div id="score" class="num">0</div><div id="sub"></div></div>
+  <div id="balls" class="num"></div>
+  <div class="link" id="link"><span class="dot"></span><span class="linkText"></span></div>
+</div>
+<div id="big" role="status" aria-live="assertive"><b class="num"></b><span></span></div>
+<div id="duck" aria-hidden="true">🦆</div>
+<div id="bar" hidden>
+  <button id="kBig">Big hit (Space)</button><button id="kMid">Stroke (V)</button><button id="kSoft">Block (B)</button>
+  <button id="pause">Change / pause (Esc)</button>
+</div>
+
+<div class="panel" id="menu"><div class="card">
+  <h1>Batting Test</h1>
+  <p class="link" id="link2" style="display:flex;gap:8px;align-items:center"><span class="dot"></span><span class="linkText"></span></p>
+  <div id="batButtons" style="margin-top:8px"></div>
+  <div class="cols">
+    <div><h2>I bat</h2><div class="row" id="oHand"></div></div>
+    <div><h2>Level</h2><div class="row" id="oLevel"></div></div>
+  </div>
+  <h2>Bowler</h2><div class="row" id="oBowler"></div>
+  <h2>Ball I want to face</h2><div class="row" id="oType"></div>
+  <div class="cols">
+    <div><h2>How many balls</h2><div class="row" id="oCount"></div></div>
+    <div><h2>When I get out</h2><div class="row" id="oOut"></div></div>
+    <div style="grid-row:span 2"><h2>Your bat, live</h2><canvas id="live" aria-label="Live picture of your bat"></canvas>
+      <button id="stance" disabled>Set my stance</button><p id="stanceMsg">Point the bat at the floor with its back towards you, hold still, then press.</p></div>
+    <div><h2>My full swing: <span id="fullV"></span></h2>
+      <div id="meter"><div></div></div>
+      <input id="full" type="range" min="400" max="2400" step="50" aria-label="Full swing speed">
+      <button id="useSwing" disabled>Swing hard once, then press here</button></div>
+    <div><h2>Timing adjust: <span id="offV"></span></h2>
+      <input id="off" type="range" min="-200" max="200" step="10" aria-label="Timing adjust in milliseconds">
+      <p>If good shots are always called late, move this left. If always early, move it right. On Easy, the game does this for you.</p></div>
+  </div>
+  <div class="end"><button class="go" id="start">Start batting</button><button id="resume" hidden>Keep going</button><button id="mute"></button></div>
+</div></div>
+
+<div class="panel" id="over" hidden><div class="card">
+  <h1 id="oTitle"></h1><p id="oSub"></p>
+  <div class="stats" id="stats"></div>
+  <h2>Your timing, ball by ball</h2>
+  <svg id="chart" viewBox="0 0 900 190" role="img" aria-label="Timing of each ball, early to late"></svg>
+  <p id="tip"></p>
+  <div class="end"><button class="go" id="again">Bat again</button><button id="toMenu">Change bowler or ball</button></div>
+</div></div>
+
+<script src="js/sensor.js"></script>
+<script src="js/batting-rules.js"></script>
+<script src="js/bat-pose.js"></script>
+<script src="js/bat-contact.js"></script>
+<script src="js/human3d.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), R = Rules;
+const calmMotion = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem("bt_" + k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem("bt_" + k, JSON.stringify(v)); } catch {} };
+const { BATLEN, SWEET, handsFor } = Contact;
+const cfg = Object.assign({ hand: "right", level: "easy", bowler: "thiru", type: "fast", count: 6, out: "keep", full: 1500, off: 0, mute: false }, load("cfg", {}));
+if (load("timing", 1) < 2) { cfg.off = 0; save("timing", 2); }      // hits are now timed where bat meets ball, so an old adjustment would be wrong
+
+// ---------- game state ----------
+// menu -> wait (hold still) -> run (run-up) -> fly -> after -> wait ... -> over
+const G = { state: "menu", t: 0, log: [], inn: 0, ball: null, bowler: "thiru", release: 0, arrive: 0, peak: null, key: false, res: null, spin: 0, calm: 0, lastPeak: 0, menuPeak: null, swingAt: -1e9, bits: [], off: [0, 0, 0], hit: null, con: null, near: null, errs: [] };
+const RUNUP = 1700, playing = () => ["wait", "run", "fly", "after"].includes(G.state);
+const pick = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+const go = (s, now) => { G.state = s; G.t = now; };
+
+function startGame() {
+  G.log = []; G.inn = 0; $("menu").hidden = $("over").hidden = true; $("hud").hidden = $("bar").hidden = false;
+  document.activeElement?.blur(); hud(); nextBall();
+}
+function nextBall() {
+  G.res = null; G.ball = null; clearHit(); G.swingAt = -1e9; $("big").className = "";
+  G.bowler = cfg.bowler === "all" ? Object.keys(R.BOWLERS)[G.log.length % 3] : cfg.bowler;
+  go("wait", performance.now());
+}
+// hit = the bat reached the ball in time. con = the moment and place they touch. near = best swing that missed.
+function clearHit() { G.peak = G.hit = G.con = G.near = null; G.key = false; G.off = [0, 0, 0]; sweep.reset(); }
+function bowl(now) {
+  const type = cfg.type === "mix" ? pick(R.BALLS) : cfg.type;
+  G.ball = R.makeBall(type, G.bowler, cfg.hand, cfg.level); clearHit();
+  if (pose.toeDown()) pose.align(true);          // you are still and in your stance: straighten the bat again
+  G.release = now + RUNUP; G.arrive = G.release + G.ball.ms; go("run", now);
+}
+function pauseGame() {               // a ball in the air is bowled again
+  if (!playing()) return;
+  if (G.log.length >= cfg.count || (G.res?.out && cfg.out === "end")) return finish();
+  speechSynthesis?.cancel(); $("big").className = ""; go("menu", performance.now());
+  $("menu").hidden = false; $("resume").hidden = false; $("bar").hidden = true; paint(); $("resume").focus();
+}
+function resolve(now) {
+  const h = G.hit || G.near, top = Math.max(h ? h.w : 0, G.peak ? G.peak.w : 0);
+  const s = h ? { err: h.block && top >= R.MIN_SWING ? Math.min(G.peak.t + cfg.off - G.arrive, R.WIN.edge * G.ball.win) : h.err, peak: top, block: h.block } : null;
+  const r = R.judge(G.ball, s, cfg.full), duck = r.out && G.inn === 0;
+  const golden = duck && (!G.log.length || G.log[G.log.length - 1].out);
+  G.log.push({ runs: r.runs, out: r.out, q: r.q, why: r.why, err: s && s.err, peak: s ? s.peak : 0, type: G.ball.type, bowler: G.bowler });
+  if (cfg.level === "easy" && s && !s.block && !G.key && Math.abs(s.err) < 350) {        // Easy learns your timing
+    G.errs.push(s.err); const fix = R.learnTiming(G.errs.slice(-5));
+    if (fix) { cfg.off = Math.max(-200, Math.min(200, cfg.off + fix)); G.errs = []; paint(); }
+  }
+  G.inn = r.out ? 0 : G.inn + r.runs;
+  G.res = { ...r, duck, touch: !!G.con, p0: ballP(now) };
+  go("after", now); hud();
+  const word = duck ? "DUCK!" : r.out ? "OUT!" : r.runs === 6 ? "SIX!" : r.runs === 4 ? "FOUR!" : r.runs ? String(r.runs) : "DOT";
+  const speed = s ? " · " + Math.round(s.err) + " ms · " + Math.round(s.peak) + "°/s" : "";
+  $("big").querySelector("b").textContent = word;
+  $("big").querySelector("b").style.color = r.out ? "#ff6b6b" : r.runs === 6 ? "#ffc93c" : r.runs === 4 ? "#7cc4ff" : "#fff";
+  $("big").querySelector("span").textContent = (r.out ? r.out + (golden ? " first ball. " : ". ") : "") + (r.why || "") + speed;
+  $("big").className = "show";
+  if (duck) { quack(); $("duck").className = ""; void $("duck").offsetWidth; $("duck").className = "waddle"; }
+  if (r.runs >= 4) { play("crowd_roar", r.runs === 6 ? 1 : .6); confetti(r.runs === 6 ? 120 : 45); }
+  const n = R.BOWLERS[G.bowler].name;
+  say(duck ? (golden ? "Golden duck! " : "Duck! ") + n + " gets the wicket" : r.out ? "Out! " + r.out + ", " + n : r.runs === 6 ? "Six! " + n + " goes for six" : r.runs === 4 ? "Four!" : r.runs ? r.runs + (r.runs > 1 ? " runs" : " run") : "Dot ball");
+}
+function finish() {
+  go("over", performance.now()); $("bar").hidden = $("hud").hidden = true; $("big").className = ""; $("over").hidden = false;
+  const r = R.report(G.log), best = load("best", 0), rec = r.rating > best; if (rec) save("best", r.rating);
+  $("oTitle").textContent = "Batting score " + r.rating + " / 100";
+  $("oSub").textContent = (rec ? "New best! " : "Best so far: " + best + ". ") + "Timing counts for 60, runs and wickets for 40.";
+  $("stats").innerHTML = [[r.runs, "runs"], [r.n, "balls"], [r.sixes, "sixes"], [r.fours, "fours"], [r.outs, "times out"], [r.ducks, "ducks"], [r.sr, "strike rate"], [r.top, "top speed °/s"]]
+    .map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("");
+  chart(); $("tip").textContent = tip(r); $("again").focus();
+}
+function tip(r) {
+  if (r.mean == null) return "You didn't swing at any ball. Swing as the ball reaches the bat.";
+  const m = Math.round(Math.abs(r.mean));
+  if (m > 60) return `You swing about ${m} ms ${r.mean < 0 ? "early. Wait a little longer" : "late. Start the swing sooner"}. If it felt right, fix Timing adjust in the menu.`;
+  if (r.absMean > 90) return "Your timing jumps between early and late. Use the same small backlift every ball.";
+  if (r.top < cfg.full * .75) return "Good timing. Swing harder to turn fours into sixes.";
+  return "Great timing. Try a harder level or the surprise ball.";
+}
+function chart() {
+  const W = R.WIN, l = R.LEVELS[cfg.level].win, X = e => 450 + Math.max(-420, Math.min(420, e * 1.2)), z = (w, c) => `<rect x="${X(-w * l)}" y="30" width="${X(w * l) - X(-w * l)}" height="110" fill="${c}"/>`;
+  const T = (x, y, s, a = "middle") => `<text x="${x}" y="${y}" fill="#fff6d6" font-size="16" text-anchor="${a}">${s}</text>`;
+  let o = z(W.edge, "#4a3b2a") + z(W.good, "#28604a") + z(W.perfect, "#3f9a6c") + T(450, 21, "Perfect") + T(20, 165, "Too early", "start") + T(880, 165, "Too late", "end");
+  const n = G.log.length;
+  G.log.forEach((b, i) => { if (b.err == null) return;
+    const y = 42 + (n > 1 ? i / (n - 1) : .5) * 86, c = b.out ? "#ff6b6b" : b.runs === 6 ? "#ffc93c" : b.runs === 4 ? "#7cc4ff" : "#fff";
+    o += `<circle cx="${X(b.err)}" cy="${y}" r="7" fill="${c}" stroke="#0f251d" stroke-width="2"><title>Ball ${i + 1}: ${Math.round(b.err)} ms, ${b.out || b.runs}</title></circle>`; });
+  $("chart").innerHTML = o + T(450, 180, "Gold six · Blue four · Red out · White other");
+}
+function hud() {
+  const r = R.report(G.log), b = $("balls"); $("score").textContent = r.runs + " / " + r.outs;
+  $("sub").textContent = `Ball ${Math.min(G.log.length + (G.res ? 0 : 1), cfg.count)} of ${cfg.count}`;
+  b.innerHTML = G.log.slice(-12).map(x => `<i class="${x.out ? "w" : "b" + x.runs}">${x.out ? "W" : x.runs || "•"}</i>`).join("");
+}
+
+// ---------- bat input ----------
+const usable = () => G.state === "fly" || (G.state === "run" && performance.now() > G.release - 100);
+const pose = BatPose(load("pose", null)), trail = [];
+pose.onLearn = () => save("pose", pose.saved());
+const live = now => pose.ready && now - (G.lastSample || -1e9) < 400 && !(G.key && now - G.swingAt < 1200);
+$("stance").onclick = () => {
+  const ok = pose.setStance(); if (ok) save("pose", pose.saved());
+  $("stanceMsg").textContent = ok ? "Stance set. The picture now moves with your bat." : "The bat is lying flat, so I pointed it at the bowler. Hold it pointing at the floor to set it properly.";
+};
+const side = () => cfg.hand === "left" ? 1 : -1, BX = () => side() * .62, BZ = .8, handsNow = d => handsFor(BX(), BZ, side(), d);
+const inTime = err => Math.abs(err) <= R.WIN.edge * G.ball.win;
+const sweep = Contact.Sweep(R.MIN_SWING, e => {               // the blade just went through the ball's place
+  if (!usable() || G.key || G.hit) return;
+  const h = { ...e, err: e.t + cfg.off - G.arrive };
+  if (inTime(h.err)) meet(h, h.t); else if (!G.near || h.w > G.near.w) G.near = h;
+});
+function meet(h, at) {                                       // very early swings touch the ball as soon as it is in reach
+  h.conT = Math.max(at, G.arrive - 90, performance.now()); G.hit = h;
+}
+Sensor.onSample = s => {
+  pose.push(s); if (pose.ready) { $("stance").disabled = false; trail.push({ t: s.t, w: Math.hypot(s.gx, s.gy, s.gz), toe: scene(pose.dirs(0).toe), back: scene(pose.dirs(0).back) }); while (trail.length && s.t - trail[0].t > 700) trail.shift(); }
+  const w = Math.hypot(s.gx, s.gy, s.gz); G.spin = w; G.lastSample = s.t;
+  if (w > 120) G.calm = s.t;
+  if (G.state === "menu" || G.state === "over") {
+    if (w > R.MIN_SWING && (!G.menuPeak || w > G.menuPeak.w || s.t - G.menuPeak.t > 1500)) { G.menuPeak = { w, t: s.t }; $("useSwing").disabled = false; $("useSwing").textContent = `Use my last swing (${Math.round(w)}°/s)`; }
+    $("meter").firstElementChild.style.width = Math.min(100, w / cfg.full * 100) + "%"; return;
+  }
+  if (usable() && !G.key && (!G.peak || w > G.peak.w)) G.peak = { w, t: s.t };
+  if (pose.ready && usable() && !G.key) { const d = trail[trail.length - 1].toe; sweep.push(s.t, w, d, Contact.angleTo(d, handsNow(d), ball3(R.pathAt(G.ball, 1)))); }
+};
+function link(c) {
+  document.querySelectorAll("#link,#link2").forEach(e => e.classList.toggle("on", c));
+  document.querySelectorAll(".linkText").forEach(e => e.textContent = c ? "Bat connected" : "Bat not connected. You can use the keys");
+  if (!c && G.lastSample && playing()) pauseGame();     // bat dropped out: don't punish the batter
+}
+Sensor.onStatus = link; link(false); Sensor.start();
+function keySwing(power) {                                 // one key swing per ball
+  if (!usable() || G.key || G.hit) return; const t = performance.now(), w = Math.max(cfg.full * power, R.MIN_SWING), h = { t, w, err: t - G.arrive, dir: [0, 0, 1], key: true };
+  G.key = true; G.swingAt = t; G.peak = { w, t };
+  if (inTime(h.err)) { meet(h, t + 45); G.swingAt = h.conT - 45; } else G.near = h;
+}
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  if (e.code === "Escape") { if (playing()) pauseGame(); else if (G.state === "menu" && !$("resume").hidden) $("resume").click(); return; }
+  if (!playing()) return;
+  const p = { Space: 1, KeyV: .55, KeyB: .25 }[e.code]; if (p) { e.preventDefault(); keySwing(p); }
+});
+for (const [id, p] of [["kBig", 1], ["kMid", .55], ["kSoft", .25]]) $(id).onpointerdown = e => { e.preventDefault(); keySwing(p); };
+$("c").onpointerdown = () => keySwing(1);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); });
+
+// ---------- menu ----------
+function opts(id, key, list) {
+  $(id).replaceChildren(...list.map(([v, html, cls]) => { const b = document.createElement("button"); b.innerHTML = html; if (cls) b.className = cls; b.dataset.k = key; b.dataset.v = v;
+    b.onclick = () => { cfg[key] = v; paint(); }; return b; }));
+}
+opts("oHand", "hand", [["left", "Left-handed"], ["right", "Right-handed"]]);
+opts("oLevel", "level", Object.entries(R.LEVELS).map(([k, v]) => [k, v.name]));
+opts("oBowler", "bowler", [...Object.entries(R.BOWLERS).map(([k, v]) => [k, `<b>${v.name}</b><small>${v.about}</small>`, "bow"]), ["all", "<b>All three</b><small>They take turns</small>", "bow"]]);
+opts("oType", "type", [...Object.entries(R.BALLS).map(([k, v]) => [k, v.name]), ["mix", "Surprise me"]]);
+opts("oCount", "count", [[6, "6"], [12, "12"], [30, "30"]]);
+opts("oOut", "out", [["keep", "Keep batting"], ["end", "Innings over"]]);
+function paint() {
+  document.querySelectorAll("[data-k]").forEach(b => b.setAttribute("aria-pressed", String(cfg[b.dataset.k]) === b.dataset.v));
+  $("full").value = cfg.full; $("fullV").textContent = cfg.full + "°/s"; $("off").value = cfg.off; $("offV").textContent = cfg.off + " ms";
+  $("mute").textContent = cfg.mute ? "Sound is off" : "Sound is on"; save("cfg", cfg);
+}
+$("full").oninput = e => { cfg.full = +e.target.value; paint(); };
+$("off").oninput = e => { cfg.off = +e.target.value; paint(); };
+$("useSwing").onclick = () => { cfg.full = Math.max(400, Math.min(2400, Math.round(G.menuPeak.w / 50) * 50)); paint(); };
+$("mute").onclick = () => { cfg.mute = !cfg.mute; if (cfg.mute) speechSynthesis?.cancel(); paint(); };
+$("start").onclick = $("again").onclick = startGame;
+$("resume").onclick = () => { $("menu").hidden = true; $("bar").hidden = false; $("resume").blur(); if (G.log.length >= cfg.count) return finish(); hud(); nextBall(); };
+$("toMenu").onclick = () => { $("over").hidden = true; $("menu").hidden = false; $("resume").hidden = true; go("menu", performance.now()); paint(); };
+$("pause").onclick = pauseGame; paint();
+
+// ---------- sound ----------
+// Bat crack and crowd, made in code so the game needs no sound files
+function play(n, v) {
+  if (cfg.mute) return; ac = ac || new AudioContext(); const t = ac.currentTime, crowd = n === "crowd_roar", D = crowd ? 2.6 : .12, out = ac.createGain(); out.connect(ac.destination);
+  const buf = ac.createBuffer(1, ac.sampleRate * D, ac.sampleRate), d = buf.getChannelData(0); let slow = 0;
+  for (let i = 0; i < d.length; i++) { slow += (Math.random() * 2 - 1 - slow) * .02; d[i] = (Math.random() * 2 - 1) * (crowd ? .6 + 5 * Math.abs(slow) : 1); }
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(); src.buffer = buf; f.type = "bandpass"; f.frequency.value = crowd ? 750 : 1900; f.Q.value = crowd ? .5 : 1.1; src.connect(f).connect(out);
+  if (crowd) { f.frequency.linearRampToValueAtTime(1150, t + .5); out.gain.setValueAtTime(.001, t); out.gain.linearRampToValueAtTime(.55 * v, t + .3); out.gain.exponentialRampToValueAtTime(.001, t + D); }
+  else { out.gain.setValueAtTime(1.6 * v, t); out.gain.exponentialRampToValueAtTime(.001, t + D); for (const [hz, a] of [[430, .7], [910, .45], [1650, .25]]) { const o = ac.createOscillator(), k = ac.createGain(); o.frequency.value = hz; o.frequency.exponentialRampToValueAtTime(hz * .8, t + .09); k.gain.setValueAtTime(a * v, t); k.gain.exponentialRampToValueAtTime(.001, t + .1); o.connect(k).connect(ac.destination); o.start(t); o.stop(t + .12); } }
+  src.start(t);
+}
+function say(t) { if (cfg.mute || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.1; speechSynthesis.speak(u); }
+let ac; function quack() {
+  if (cfg.mute) return; ac = ac || new AudioContext();
+  for (const d of [0, .28, .56]) { const t = ac.currentTime + d, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(190, t + .18); f.type = "bandpass"; f.frequency.value = 1100; f.Q.value = 3;
+    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.6, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(f).connect(g).connect(ac.destination); o.start(t); o.stop(t + .22); }
+}
+
+// ---------- drawing ----------
+const cv = $("c"); let g = cv.getContext("2d"), W, H, F, HZ, CX;
+function size() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); HZ = H * .34; F = H * .93; CX = W / 2; }
+addEventListener("resize", size); size();
+const CAM = 3.2, EYE = 1.9, P = (x, y, z) => { const s = F / (z + CAM); return { x: CX + x * s, y: HZ + (EYE - y) * s, s }; };
+const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.fill(); };
+const line = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); };
+const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(r, .5), 0, 7); g.fill(); };
+const crowd = Array.from({ length: 520 }, (_, i) => ({ x: Math.random(), y: Math.random(), c: ["#d62839", "#ffc93c", "#1d5fbf", "#fff6d6", "#e08a00", "#8a5a3c"][i % 6], f: Math.random() * 7 }));
+function field(now) {
+  const sky = g.createLinearGradient(0, 0, 0, HZ); sky.addColorStop(0, "#3d9be0"); sky.addColorStop(1, "#cfeefc"); g.fillStyle = sky; g.fillRect(0, 0, W, HZ);
+  const top = HZ * .58, wild = G.state === "after" && G.res.runs >= 4 && !calmMotion; g.fillStyle = "#54616e"; g.fillRect(0, top, W, HZ - top);
+  for (const c of crowd) disc(c.x * W, top + 8 + c.y * (HZ - top - 22) - (wild ? Math.abs(Math.sin(now / 90 + c.f)) * 9 : 0), H / 190, c.c);
+  g.fillStyle = "#fff"; g.fillRect(0, HZ - 7, W, 7);
+  g.fillStyle = "#3c9a4e"; g.fillRect(0, HZ, W, H - HZ);
+  for (let z = -2.6; z < 60; z += 4) { const a = P(0, 0, z).y, b = P(0, 0, z + 2).y; g.fillStyle = "#348a45"; g.fillRect(0, b, W, a - b); }
+  poly([P(-1.5, 0, -2.2), P(-1.5, 0, 13.5), P(1.5, 0, 13.5), P(1.5, 0, -2.2)], "#dcb87c");
+  for (const z of [1.2, 11]) line(P(-1.5, 0, z), P(1.5, 0, z), Math.max(2, P(0, 0, z).s * .04), "#fff");
+}
+function stumps(z, broken) {
+  for (let i = -1; i <= 1; i++) { const k = broken ? broken * (i || .4) : 0, a = P(i * .1, 0, z), b = P(i * .1 + k * .35, .71 - Math.abs(k) * .15, z); line(a, b, a.s * .045, "#f4e2b0"); }
+  const k = broken || 0; line(P(-.11 - k * .3, .73 + k * .7, z), P(-k * .2, .73 + k * .9, z), P(0, 0, z).s * .03, "#b5793a"); line(P(.01 + k * .3, .73 + k * .8, z), P(.11 + k * .5, .73 + k * .6, z), P(0, 0, z).s * .03, "#b5793a");
+}
+// ---------- the bat, in real 3D ----------
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const scene = v => [v[0], v[1], -v[2]];                    // sensor world has Z towards you, the pitch has Z towards the bowler
+const shade = (rgb, l) => `rgb(${rgb.map(c => Math.round(Math.min(255, c * l)))})`, LIGHT = norm([-.5, .8, -.55]);
+function drawBat(pr, cam, h, d, back) {
+  const wd = norm(cross(d, back)), at = (l, x, y) => add(add(add(h, d, l), wd, x), back, y), Q = p => pr(...p);
+  const face = (pts, c) => {                               // drawn only if it faces the camera
+    const mid = pts.reduce((a, p) => add(a, p, 1 / pts.length), [0, 0, 0]); let n = norm(cross(add(pts[1], pts[0], -1), add(pts[2], pts[0], -1)));
+    if (dot(n, add(mid, at(.54, 0, .005), -1)) < 0) n = n.map(x => -x);
+    if (dot(n, add(cam, mid, -1)) <= 0) return false; poly(pts.map(Q), shade(c, .62 + .5 * Math.max(0, dot(n, LIGHT)))); return true;
+  };
+  const blade = () => {
+    const hw = .064, W0 = [236, 202, 142], prof = [[-hw, -.018], [hw, -.018], [hw, .012], [0, .042], [-hw, .012]], a = prof.map(([x, y]) => at(.27, x, y)), b = prof.map(([x, y]) => at(BATLEN, x, y * .8));
+    face([...a], W0); face([...b], [205, 160, 100]);
+    for (let i = 0; i < 5; i++) { const k = (i + 1) % 5; face([a[i], a[k], b[k], b[i]], i === 0 ? [246, 216, 160] : W0); }
+    if (dot(back, add(cam, h, -1)) > .05) {                // back of the blade: ridge and your sensor
+      line(Q(at(.3, 0, .042)), Q(at(BATLEN - .02, 0, .035)), Q(h).s * .008, "#b98a4a");
+      poly([[.33, -.03], [.33, .03], [.41, .03], [.41, -.03]].map(([l, x]) => Q(at(l, x, .046))), "#1f55b0"); const c = Q(at(.37, 0, .048)); disc(c.x, c.y, c.s * .01, "#111");
+    } else for (const x of [-.03, .005, .035]) line(Q(at(.31, x, -.019)), Q(at(BATLEN - .03, x * 1.05, -.016)), Q(h).s * .004, "#c79a58");
+  };
+  const handle = () => { const t = Q(at(-.09, 0, 0)), m = Q(at(.29, 0, 0)); line(t, m, t.s * .042, "#16324a"); for (let l = -.06; l < .2; l += .05) { const p = Q(at(l, -.016, 0)), q = Q(at(l + .015, .016, 0)); line(p, q, t.s * .006, "#3f6a8c"); }
+    for (const l of [-.02, .1]) { const p = Q(at(l, -.028, 0)), q = Q(at(l, .028, 0)), u = t.s; line(p, q, u * .108, "#b9bbb4"); line({ x: p.x - u * .006, y: p.y - u * .007 }, { x: q.x - u * .006, y: q.y - u * .007 }, u * .094, "#f3f3ee");
+      for (const k of [-.03, 0, .03]) { const a = Q(at(l + k, -.036, 0)), e = Q(at(l + k, .036, 0)); line(a, e, u * .009, "#17655a"); } } };
+  if (dot(d, add(cam, h, -1)) > 0) { handle(); blade(); } else { blade(); handle(); }
+}
+const ball3 = b => [b.x, b.y, b.z];
+// After contact the picture pauses for a blink, then plays your real swing back until it has caught up.
+function shownTime(now) {
+  if (!G.hit || G.hit.key || G.hit.block) return now;
+  const e = now - G.hit.conT, L = G.hit.conT - G.hit.t;
+  if (now < G.hit.conT) return Math.min(now, G.hit.t); if (e < 45) return G.hit.t; return now - (L + 45) * Math.max(0, 1 - (e - 45) / 180);
+}
+function poseAt(t) {
+  let i = trail.length - 1; while (i > 0 && trail[i - 1].t > t) i--; const b = trail[i], a = trail[Math.max(0, i - 1)], u = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 1;
+  const mix = k => norm(add(a[k].map(v => v * (1 - u)), b[k], u)), d = mix("toe"), k = mix("back"); return { d, b: norm(add(k, d, -dot(k, d))) };
+}
+function batPose(now, m) {
+  const ts = shownTime(now);
+  if (live(now) && ts < now - 1 && trail.length > 1) return poseAt(ts);
+  if (live(now)) { const q = pose.dirs(Math.min(.03, Math.max(0, now - G.lastSample) / 1000)); return { d: scene(q.toe), b: scene(q.back) }; }
+  // no bat connected: play a drive when a key is pressed
+  const e = now - G.swingAt, rest = -.32 - (G.state === "run" && now - G.t < RUNUP - 500 ? .1 * Math.max(0, Math.sin(now / 130)) : 0), up = -2.35, ease = p => p * p * (3 - 2 * p), lift = G.state === "fly" ? ease(Math.min(1, Math.max(0, now - G.release) / 350)) : 0;
+  let a = rest + (up - rest) * lift; const f = e - (G.con ? 90 : 45);
+  if (e < 1100 && e >= 0) a = e < 45 ? up + (.75 - up) * (e / 45) : f < 0 ? .75 : f < 340 ? .75 + 3.4 * (1 - Math.pow(1 - f / 340, 2)) : e < 750 ? 4.15 : 4.15 + (rest - 4.15) * ease((e - 750) / 350);
+  const d = norm([-m * .22 * Math.sin(a), -Math.cos(a), Math.sin(a)]), b0 = [0, -Math.sin(a), -Math.cos(a)]; return { d, b: norm(add(b0, d, -dot(b0, d))) };
+}
+function ribbon(pr, now, x, z, m) {                        // swing trail, from real sensor samples
+  if (calmMotion || !live(now)) return; now = shownTime(now);
+  for (let i = 1; i < trail.length; i++) { const p = trail[i - 1], q = trail[i]; if (q.w < 300 || q.t > now || now - q.t > 190) continue;
+    const al = Math.max(0, 1 - (now - q.t) / 190) * .5, hot = q.w > cfg.full * .75;
+    for (let k = 0; k < 3; k++) { const e = [k / 3, (k + 1) / 3].map(u => { const d = norm(add(p.toe.map(v => v * (1 - u)), q.toe, u)), h = add(handsFor(x, z, m, d), G.off); return [pr(...add(h, d, .5)), pr(...add(h, d, BATLEN))]; });
+      poly([e[0][0], e[0][1], e[1][1], e[1][0]], hot ? `rgba(255,201,60,${al})` : `rgba(255,255,255,${al})`); } }
+}
+// The batter moves the hands so the middle of the bat goes to the ball, like a real batter adjusting.
+function reachOff(now, d) {
+  // Waiting: hands by the back thigh, so the bat rests at the back foot. After the hit: hands finish high, beside the head.
+  const h = handsNow(d), hold = [0, -.16 * Math.max(0, d[1]), -.3]; let want = hold, k = .3;
+  if (G.con) { const e = now - G.con.t; if (e < 45) return G.off = lerp3(G.off, Contact.reach(d, h, G.con.pos, .75), Math.min(1, .5 + e / 80)); const hi = Math.max(0, 1 - e / 1500) * Math.max(0, Math.min(1, d[1] + .5)); want = lerp3(hold, [side() * .1, .2, .02], hi); k = .12; }
+  else if (G.state === "fly") {
+    const b = ball3(R.pathAt(G.ball, Math.max(1, ballP(now)))), near = Math.max(0, 1 - Math.abs(now - G.arrive) / 220), aim = Math.max(0, -d[1] * .7, 1 - Contact.angleTo(d, h, b) / 90), move = G.hit ? 1 : Math.min(1, Math.max(0, (live(now) ? G.spin : now - G.swingAt < 200 ? 999 : 0) - 40) / 120);
+    want = lerp3(hold, Contact.reach(d, h, b, .55), Math.min(1, near * 1.6) * Math.min(1, aim * 1.5) * move); k = .3 + .2 * near;
+  }
+  return G.off = add(G.off.map(v => v * (1 - k)), want, k);
+}
+function touch(now) {                                        // bat and ball meet
+  const { d } = batPose(now, side()), h = handsNow(d), b = ball3(R.pathAt(G.ball, ballP(now))), pos = add(add(h, Contact.reach(d, h, b, .75)), d, SWEET), e = Math.abs(G.hit.err), w = G.ball.win, off = -side();
+  // early = pulled to the leg side, late = pushed to the off side, plus the way the bat was travelling
+  const a = Math.max(-55, Math.min(55, off * G.hit.err / (R.WIN.edge * w) * 45 + (G.hit.dir ? G.hit.dir[0] : 0) * 22)) * Math.PI / 180;
+  G.con = { t: now, pos, ang: a, back: e > R.WIN.ok * w && !G.hit.block, clean: e <= R.WIN.perfect * w && !G.hit.block };
+  play("bat_crack", G.hit.block || G.con.back ? .4 : .95);
+}
+function flight(a, runs, out, block) {                       // ball position a ms after leaving the bat
+  const c = G.con, behind = c.back, six = runs === 6, D = behind ? -(c.pos[2] + 3) : six ? 80 : runs === 4 ? 56 : out ? 34 : block ? 4 : 7 + runs * 9, up = six ? 16 : out && !behind ? 9 : behind ? .3 : .5, T = six ? 1800 : behind ? 300 : 1200;
+  const t = Math.min(1, a / T), u = six || out ? t : 1 - (1 - t) * (1 - t), ang = behind ? (side() > 0 ? 1 : -1) * .12 : c.ang;
+  return { x: c.pos[0] + Math.sin(ang) * D * u, y: Math.max(.05, c.pos[1] * (1 - u) + up * 4 * u * (1 - u) + (out && !behind ? 1.4 * u : 0)), z: c.pos[2] + Math.cos(ang) * D * u, end: t >= 1 && (six || behind) };
+}
+function impact(now) {                                       // flash where they meet
+  if (!G.con) return; const e = (now - G.con.t) / 260; if (e > 1) return; const q = P(...G.con.pos), c = G.con.clean ? "255,201,60" : G.con.back ? "255,107,107" : "255,255,255", r = q.s * (.08 + .34 * Math.sqrt(e));
+  g.strokeStyle = `rgba(${c},${1 - e})`; g.lineWidth = q.s * .035 * (1 - e) + 1; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.stroke();
+  if (!calmMotion) for (let i = 0; i < 10; i++) { const a = i * .628 + .3, k = r * (1.15 + (i % 3) * .2); line({ x: q.x + Math.cos(a) * k * .75, y: q.y + Math.sin(a) * k * .75 }, { x: q.x + Math.cos(a) * k * 1.15, y: q.y + Math.sin(a) * k * 1.15 }, q.s * .022, `rgba(${c},${1 - e})`); }
+  if (e < .3) disc(q.x, q.y, q.s * .075 * (1 - e * 2), `rgba(255,255,255,${.9 - e * 2})`);
+}
+// ---------- shaded, jointed people ----------
+const mixc = (c, k) => `rgb(${c.map(v => Math.round(Math.max(0, Math.min(255, k > 0 ? v + (255 - v) * k : v * (1 + k)))))})`;
+function limb(a, b, ra, rb, c) {                           // rounded, tapered and lit from the upper left. a, b = pitch points, ra, rb = metres
+  const p = P(...a), q = P(...b), r1 = ra * p.s, r2 = rb * q.s, dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy), R0 = Math.max(r1, r2);
+  let f; if (L < R0 * .35) { f = g.createRadialGradient(p.x - R0 * .4, p.y - R0 * .4, R0 * .1, p.x, p.y, R0 * 1.15); f.addColorStop(0, mixc(c, .22)); f.addColorStop(1, mixc(c, -.38)); g.fillStyle = f; g.beginPath(); g.arc(p.x, p.y, R0, 0, 7); g.fill(); return; }
+  let nx = -dy / L, ny = dx / L; if (nx * -.75 + ny * -.65 < 0) { nx = -nx; ny = -ny; }
+  const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2; f = g.createLinearGradient(mx + nx * R0, my + ny * R0, mx - nx * R0, my - ny * R0);
+  f.addColorStop(0, mixc(c, .06)); f.addColorStop(.28, mixc(c, .2)); f.addColorStop(.62, mixc(c, -.1)); f.addColorStop(1, mixc(c, -.42)); g.fillStyle = f;
+  const t = Math.atan2(dy, dx), k = Math.acos(Math.max(-1, Math.min(1, (r1 - r2) / L))); g.beginPath(); g.arc(p.x, p.y, r1, t + k, t - k + Math.PI * 2); g.arc(q.x, q.y, r2, t - k, t + k); g.closePath(); g.fill();
+}
+function joint(a, b, la, lb, hint) {                       // knee or elbow between two points; stretches a little if it has to
+  const v = add(b, a, -1), n = Math.hypot(...v) || 1e-6, f = Math.max(1, n / (la + lb)), A = la * f, B = lb * f, t = Math.max(-A, Math.min(A, (A * A - B * B + n * n) / (2 * n))), u = v.map(x => x / n);
+  return add(add(a, u, t), norm(add(hint, u, -dot(hint, u))), Math.sqrt(Math.max(0, A * A - t * t)));
+}
+const lerp3 = (a, b, t) => add(a.map(v => v * (1 - t)), b, t);
+function groundShadow(x, z, w, d) { const p = P(x, 0, z), r = p.s * w; g.save(); g.translate(p.x, p.y); g.scale(1, d / w * .42); const f = g.createRadialGradient(0, 0, 0, 0, 0, r); f.addColorStop(0, "#0007"); f.addColorStop(.6, "#0003"); f.addColorStop(1, "#0000"); g.fillStyle = f; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore(); }
+const SKIN = [156, 101, 68], KIT = [22, 112, 98], WHITE = [240, 240, 234], NAVY = [24, 48, 84], GOLD = [244, 184, 50];
+// Real 3D players (js/human3d.js). Until they have loaded, or without 3D support, the drawn ones below are used.
+let people = null; if (window.Human3D) Human3D.start().then(p => { people = p; }).catch(e => console.warn("3D players unavailable:", e.message));
+const view3 = () => ({ W, H, CX, HZ, F, EYE, CAM, ratio: Math.min(devicePixelRatio || 1, 2) });
+const body = { yaw: 0, step: 0, tall: 0, dx: 0, t: 0 };
+
+function batter(now) {
+  const m = side(), o = -m, X = BX(), Z = BZ, { d, b } = batPose(now, m), h = add(handsNow(d), reachOff(now, d));
+  // The body follows the hands: shoulders open up, weight goes onto the front foot, and the batter leans to reach.
+  const dt = Math.min(.05, (now - body.t) / 1000); body.t = now; const ease = (k, v, r) => body[k] += (v - body[k]) * (1 - Math.exp(-dt * r));
+  const hx = (h[0] - X) * o - .05, hz = h[2] - Z, left = G.arrive - now, flying = G.state === "fly" || (G.con && now - G.con.t < 1000);
+  // Front foot lands just before the ball. High balls are played standing tall on the back foot.
+  const tall = flying && G.ball ? Math.max(0, Math.min(1, (R.pathAt(G.ball, 1).y - .85) / .3)) : 0, go = flying ? Math.max(0, Math.min(1, (430 - left) / 260)) : 0;
+  ease("step", go * (1 - tall), 13); ease("tall", tall * go, 10); ease("dx", flying ? Math.max(-.06, Math.min(.2, (hx - .3) * .5)) : 0, 14);
+  const raise = Math.max(0, Math.min(1, (h[1] - 1) * 2)), st = body.step, tl = body.tall, br = Math.sin(now / 900) * .005, at = (x, y, z) => [X + o * x, y, Z + z], w = (a, b, c) => a + (b - a) * st + (c - a) * tl;   // stance, drive, back foot
+  let hip = at(w(-.15, -.05, -.06) + body.dx * .3, w(.84, .76, .9), w(-.16, .06, -.22));
+  let neck = at(w(.15, .17, .08) + body.dx, w(1.33, 1.23, 1.45) + br, w(-.12, .2, -.2));
+  // One chain: the chest turns to face the hands, and if the arms cannot reach, the whole upper body goes with them.
+  const px = (h[0] - neck[0]) * o, pz = h[2] - neck[2]; ease("yaw", Math.max(-.45, Math.min(1.3, Math.atan2(pz + st * .12, Math.max(.16, px)) * .7 + (G.con ? raise * .45 : 0))), 28);
+  const sh = k => add(add(neck, [0, k > 0 ? -.07 : -.09, 0]), [-o * Math.sin(body.yaw), 0, Math.cos(body.yaw)], .19 * k);
+  for (let i = 0; i < 3; i++) for (const [k, l] of [[1, -.02], [-1, .1]]) { const v = add(add(h, d, l), sh(k), -1), n = Math.hypot(...v), over = n - .545; if (over > 0) { neck = add(neck, v, over / n); hip = add(hip, [v[0], v[1] * .3, v[2]], over / n * .4); } }
+  const head = add(neck, [o * w(.09, .07, .05), .185, w(.04, .08, .05)]);
+  const cy = Math.cos(body.yaw), sy = Math.sin(body.yaw), ax = [-o * sy, 0, cy], chest = lerp3(hip, neck, .74);         // ax = back shoulder to front shoulder
+  const shF = sh(1), shB = sh(-1), hy = body.yaw * .55, hax = [-o * Math.sin(hy), 0, Math.cos(hy)], hipF = add(hip, hax, .095), hipB = add(hip, hax, -.095);
+  const heel = st * (G.con ? 1 : .5), footF = at(w(.02, .16, -.02), .07 + Math.sin(Math.PI * Math.min(1, st)) * .05, w(.1, .5, .06)), footB = at(w(0, .02, .02), .07 + heel * .06, w(-.4, -.38, -.46));
+  const toeF = [o * w(.13, .08, .12), -.03, w(.04, .12, .05)], toeB = [o * .12, -.03 - heel * .06, .03 + heel * .05], kneeF = joint(hipF, footF, .41, .4, [o * w(.95, .5, .9), .1, w(.35, .9, .3)]), kneeB = joint(hipB, footB, .41, .4, [o, .1, w(-.05, .3, 0)]);
+  const gripB = add(h, d, .1), gripF = add(h, d, -.02), elF = joint(shF, gripF, .29, .27, [o * .15, -.35 + raise * 1.2, .8]), elB = joint(shB, gripB, .29, .27, [-o * .15, -.8, -.5]);
+  body.arm = Math.max(Math.hypot(...add(gripF, shF, -1)), Math.hypot(...add(gripB, shB, -1))) / .56; body.leg = Math.max(Math.hypot(...add(footF, hipF, -1)), Math.hypot(...add(footB, hipB, -1))) / .81; body.neck = neck; body.hands = h;   // read by the tests
+  if (people) {
+    for (const f of [footF, footB]) groundShadow(f[0] + o * .03, f[2], .16, .15);
+    ribbon(P, now, X, Z, m); return people.batter(g, view3(), { m, hip, neck, yaw: body.yaw, h, d, b, gripF, gripB, elF, elB, shF, shB, footF, footB, toeF, toeB, kneeF, kneeB, hipF, hipB, heel });
+  }
+  groundShadow(X + o * .04, Z - .1 + body.step * .1, .46, .75); for (const f of [footF, footB]) groundShadow(f[0] + o * .03, f[2], .17, .16);
+
+  const parts = [], put = (z, f) => parts.push([z, f]);
+  const leg = (hp, kn, ft, toe) => {
+    put(ft[2] + .02, () => { limb(add(ft, [-o * .05, -.02, -.02]), add(ft, toe), .052, .042, WHITE); const a = P(...add(ft, [-o * .07, -.065, -.02])), q = P(...add(ft, [toe[0] * 1.2, toe[1] - .035, toe[2]])); line(a, q, a.s * .022, "#c8372d"); });
+    put((hp[2] + kn[2]) / 2, () => limb(hp, kn, .098, .076, WHITE));
+    put((kn[2] + ft[2]) / 2 + .04, () => {                  // pad in front, calf and straps behind
+      const f = [o * .05, 0, .05], top = add(lerp3(kn, hp, .24), f), bot = add(ft, add(f, [0, .03, 0])); limb(top, bot, .083, .075, [250, 250, 246]);
+      for (const u of [-.03, .03]) { const a = P(...add(top, [o * u, -.03, .02])), q = P(...add(bot, [o * u, .05, .02])); line(a, q, a.s * .007, "#d5d8d2"); }
+    });
+    put((kn[2] + ft[2]) / 2 - .02, () => { limb(kn, add(ft, [0, .03, 0]), .062, .045, [226, 227, 220]);
+      for (const u of [.12, .42, .74]) { const c = lerp3(kn, ft, u), a = P(...add(c, [-.066, .008, -.01])), q = P(...add(c, [.066, -.008, -.01])); line(a, q, a.s * .026, "#17304f"); } });
+  };
+  leg(hipF, kneeF, footF, toeF); leg(hipB, kneeB, footB, toeB);
+  put(hip[2] - .01, () => limb(hipF, hipB, .118, .118, WHITE));
+  put(chest[2] - .02, () => {
+    limb(lerp3(hip, neck, .1), chest, .138, .165, KIT); limb(add(chest, ax, .085), add(chest, ax, -.085), .15, .15, KIT);
+    limb(add(shF, ax, -.05), add(shB, ax, .05), .092, .092, KIT);
+    const e = add(lerp3(hip, neck, .02), [0, 0, 0]), a = P(...add(e, [-.13, 0, -.03])), q = P(...add(e, [.13, 0, -.03])); line(a, q, a.s * .03, mixc(GOLD, -.05));   // hem
+    const bk = [-o * cy, 0, -sy], see = -bk[2];             // the back of the shirt turns to us as the shoulders open
+    if (see > .25) { const c = P(...add(chest, bk, .15)); g.save(); g.globalAlpha = Math.min(1, (see - .25) * 2.2); g.translate(c.x, c.y + c.s * .02); g.scale(Math.max(.3, see), 1); g.fillStyle = "#ffd25e"; g.font = `800 ${c.s * .23}px "Avenir Next Condensed","Arial Narrow",sans-serif`; g.textAlign = "center"; g.fillText("7", 0, c.s * .06); g.restore(); }
+  });
+  put(neck[2] + .01, () => limb(add(neck, [0, -.02, 0]), add(head, [0, -.06, 0]), .062, .058, SKIN));
+  put(head[2] - .04, () => {                                // helmet: peak and grille point at the bowler
+    const c = P(...head), r = c.s * .128; limb(add(head, [o * .05, .035, .1]), add(head, [o * .15, .015, .13]), .03, .018, NAVY);
+    g.lineWidth = Math.max(1, c.s * .008); g.strokeStyle = "#cfd6dd"; for (const y of [-.02, -.05, -.08]) { const a = P(...add(head, [o * .1, y, .06])), q = P(...add(head, [o * .15, y - .004, .12])); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(q.x, q.y); g.stroke(); }
+    limb(add(head, [-o * .015, -.075, -.02]), add(head, [o * .055, -.085, .02]), .07, .06, NAVY);
+    const f = g.createRadialGradient(c.x - r * .4, c.y - r * .5, r * .05, c.x, c.y, r * 1.1); f.addColorStop(0, "#5d86b8"); f.addColorStop(.35, mixc(NAVY, .12)); f.addColorStop(1, mixc(NAVY, -.45)); g.fillStyle = f; g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fill();
+    g.strokeStyle = mixc(GOLD, 0); g.lineWidth = c.s * .012; g.beginPath(); g.ellipse(c.x, c.y + r * .3, r * .9, r * .22, 0, .25, Math.PI - .25); g.stroke();
+    for (let i = -1; i <= 1; i++) { g.fillStyle = "#0b1a30"; g.beginPath(); g.ellipse(c.x + i * r * .32, c.y - r * .45, r * .06, r * .16, i * .25, 0, 7); g.fill(); }
+  });
+  const armOf = (sh, el, hd) => {
+    put((sh[2] + el[2]) / 2, () => { const cut = lerp3(sh, el, .72); limb(cut, el, .05, .046, SKIN); limb(sh, cut, .078, .07, KIT); const a = P(...cut); void a; });
+    put((el[2] + hd[2]) / 2 + .005, () => { const cuff = lerp3(el, hd, .7); limb(el, cuff, .047, .038, SKIN); limb(cuff, lerp3(el, hd, .97), .05, .052, WHITE); });
+  };
+  armOf(shF, elF, gripF); armOf(shB, elB, gripB);
+  put(add(h, d, .3)[2] - .03, () => { ribbon(P, now, X, Z, m); drawBat(P, [0, EYE, -CAM], h, d, b); });
+  parts.sort((a, b) => b[0] - a[0]).forEach(p => p[1]());
+}
+
+function bowlerMan(now) {
+  const w = R.BOWLERS[G.bowler], c = w.shirt.match(/\w\w/g).map(v => parseInt(v, 16)), run = G.state === "run" ? Math.min(1, (now - G.t) / RUNUP) : ["wait", "menu", "over"].includes(G.state) ? 0 : 1;
+  const z = 12.3 + (1 - run) * 7, x = -.5, on = run > 0 && run < 1, ph = now / 95, bob = on ? Math.abs(Math.sin(ph)) * .05 : 0, bowl = run > .8 ? (run - .8) / .2 : 0, after = run === 1 ? Math.min(1, Math.max(0, now - G.release) / 400) : 0;
+  const hip = [x, .88 + bob, z], neck = [x + .02, 1.45 + bob - after * .12, z - .06 - after * .18], head = add(neck, [0, .2, -.03]);
+  const sw = on ? Math.sin(ph) : 0, th = bowl * Math.PI * 2, sh = add(neck, [.2, -.07, 0]);
+  const other = bowl && !after ? add(neck, [-.28, .3 - bowl * .6, -.3]) : add(neck, [-.28, -.42, -.15 - sw * .25]);
+  const hand = bowl && !after ? add(sh, [.1, -Math.cos(th) * .56, -Math.sin(th) * .4]) : after ? add(neck, [-.05, -.62, -.3]) : add(neck, [.26, -.42, -.15 + sw * .25]);
+  if (people) {
+    const flip = p => [2 * neck[0] - p[0], p[1], p[2]], step = k => { const q = on ? Math.sin(ph) * k : k * .15 * (after ? 2 : 1); return [x + k * .1, .06 + Math.max(0, on ? Math.cos(ph) * k : 0) * .28, z - q * .38]; };
+    people.bowler(g, view3(), { shirt: w.shirt, hip, neck, hands: [flip(hand), flip(other)], feet: [step(-1), step(1)], lift: [-1, 1].map(k => on ? Math.max(0, Math.cos(ph) * k) * .7 : 0), twist: on ? sw * .25 : after ? .35 : 0, ball: G.state === "run" || G.state === "wait" });
+    return bowlerName(w, head, x, z);
+  }
+  groundShadow(x, z, .4, .5);
+  for (const k of [-1, 1]) { const s = on ? Math.sin(ph) * k : k * .15 * (after ? 2 : 1), ft = [x + k * .12, .06 + Math.max(0, on ? Math.cos(ph) * k : 0) * .28, z - s * .38], hp = add(hip, [k * .09, 0, 0]), kn = joint(hp, ft, .44, .42, [0, .1, -1]); limb(hp, kn, .1, .075, WHITE); limb(kn, ft, .072, .05, WHITE); limb(ft, add(ft, [0, -.02, -.12]), .055, .045, [250, 250, 250]); }
+  limb(lerp3(hip, neck, .08), lerp3(hip, neck, .72), .15, .18, c); limb(add(neck, [-.16, -.08, 0]), add(neck, [.16, -.08, 0]), .09, .09, c);
+  const arm = (k, hd, hint) => { const sh = add(neck, [k * .2, -.07, 0]), el = joint(sh, hd, .3, .28, hint), cut = lerp3(sh, el, .6); limb(el, hd, .046, .036, SKIN); limb(cut, el, .05, .046, SKIN); limb(sh, cut, .075, .065, c); return hd; };
+  arm(-1, other, [-1, -.4, .5]);
+  arm(1, hand, [1, -.4, .5]);
+  limb(add(neck, [0, -.02, 0]), head, .06, .06, SKIN); limb(head, add(head, [0, .02, 0]), .115, .11, SKIN); limb(add(head, [0, .06, 0]), add(head, [0, .075, 0]), .118, .105, c); limb(add(head, [-.07, .035, -.12]), add(head, [.07, .035, -.12]), .022, .022, c.map(v => v * .7));
+  for (const k of [-1, 1]) { const e = P(...add(head, [k * .04, .0, -.11])); disc(e.x, e.y, e.s * .013, "#20140d"); }
+  const hp = P(...hand); if (G.state === "run" || G.state === "wait") disc(hp.x, hp.y, hp.s * .06, "#b3122a");
+  bowlerName(w, head, x, z);
+}
+function bowlerName(w, head, x, z) {
+  if (G.state === "after" || G.con) return;                 // the result text goes there
+  const u = P(...head), ty = P(x, 2.35, z).y; g.font = `800 ${Math.max(15, H * .025)}px "Avenir Next",sans-serif`; g.textAlign = "center"; const tw = g.measureText(w.name).width + 22;
+  g.fillStyle = w.shirt; g.beginPath(); g.roundRect(u.x - tw / 2, ty - H * .029, tw, H * .039, 7); g.fill(); g.fillStyle = "#fff"; g.fillText(w.name, u.x, ty);
+}
+const lv = $("live"), lg = lv.getContext("2d");
+function drawLive(now) {                                   // menu picture of the real bat
+  if ($("menu").hidden) return; const w = lv.clientWidth, ht = lv.clientHeight, r = Math.min(devicePixelRatio || 1, 2); if (!w) return;
+  if (lv.width !== Math.round(w * r) || lv.height !== Math.round(ht * r)) { lv.width = Math.round(w * r); lv.height = Math.round(ht * r); }
+  const main = g; g = lg; g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, ht);
+  const pr = (x, y, z) => { const s = ht * 2.3 / (z + 2.6); return { x: w / 2 + x * s, y: ht / 2 - y * s, s }; }, on = live(now), q = batPose(now, cfg.hand === "left" ? 1 : -1);
+  g.globalAlpha = on ? 1 : .35; drawBat(pr, [0, 0, -2.6], q.d.map(v => -v * .38), q.d, q.b); g.globalAlpha = 1;
+  g.font = "600 15px 'Avenir Next',sans-serif"; g.textAlign = "left"; g.fillStyle = "#fff6d6"; g.fillText(on ? Math.round(G.spin) + "°/s" : "Waiting for the bat", 12, 24); g = main;
+}
+const ballP = now => { const p = (now - G.release) / G.ball.ms; return p <= 1 ? p : 1 + (p - 1) * .3; };   // slows a touch while the shot is judged
+function drawBall(now, front) {
+  if (!G.ball || (G.state !== "fly" && G.state !== "after")) return false;
+  let b; const a = now - G.t;
+  if (G.con) {                                             // sits on the bat for a blink, then goes; the exact shot is known a moment later
+    const e = Math.max(0, now - G.con.t - 45), r = G.state === "after" ? G.res : null, k = r ? Math.min(1, a / 250) : 0, first = flight(e, 2, null, G.hit.block);
+    b = r ? flight(e, r.runs, r.out, r.q === "block") : first; if (r && b.end) return false;
+    if (k < 1) b = { x: first.x * (1 - k) + b.x * k, y: first.y * (1 - k) + b.y * k, z: first.z * (1 - k) + b.z * k };
+  } else if (G.state === "fly") b = R.pathAt(G.ball, ballP(now));
+  else { const p = G.res.p0 + a / G.ball.ms; if (G.res.out ? p > 1.09 : p > 1.3) return false; b = R.pathAt(G.ball, p); }
+  if (front !== (b.z > BZ + .1)) return true;                // drawn before the batter when it is in front, after when it has gone past
+  const q = P(b.x, b.y, b.z), sh = P(b.x, 0, b.z); g.fillStyle = "#0004"; g.beginPath(); g.ellipse(sh.x, sh.y, sh.s * .07, sh.s * .022, 0, 0, 7); g.fill();
+  const rad = Math.max(q.s * .062, 5); disc(q.x, q.y, rad, "#b3122a"); g.strokeStyle = "#fff"; g.lineWidth = Math.max(1, rad / 6); g.beginPath(); g.arc(q.x, q.y, rad * .55, now / 60, now / 60 + 2.4); g.stroke();
+  return b.z;
+}
+function ring(now) {                 // timing helper: hit when the ring meets the circle
+  if (cfg.level === "hard" || G.state !== "fly" || G.con) return;
+  const c = R.pathAt(G.ball, 1), q = P(c.x, c.y, 1), k = Math.max(0, (G.arrive - now) / G.ball.ms), r = q.s * .14;
+  g.lineWidth = 4; g.strokeStyle = "#fff"; g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.stroke(); g.strokeStyle = "#ffc93c"; g.lineWidth = 5; g.beginPath(); g.arc(q.x, q.y, r + k * q.s * .75, 0, 7); g.stroke();
+}
+function confetti(n) { if (calmMotion) return; for (let i = 0; i < n; i++) G.bits.push({ x: W * Math.random(), y: -20 - Math.random() * H * .4, vx: (Math.random() - .5) * 2, vy: 3 + Math.random() * 4, c: ["#ffc93c", "#d62839", "#fff", "#7cc4ff"][i % 4], a: Math.random() * 6 }); }
+function note(t) { const ny = Math.max(84, H * .125); g.font = `700 ${H * .029}px "Avenir Next",sans-serif`; g.textAlign = "center"; const w = g.measureText(t).width + 36; g.fillStyle = "#0f251de0"; g.beginPath(); g.roundRect(CX - w / 2, ny, w, H * .056, 10); g.fill(); g.fillStyle = "#fff6d6"; g.fillText(t, CX, ny + H * .039); }
+
+function step(now) {
+  if (G.state === "wait") { if (now - G.t > 700 && now - G.calm > 500) bowl(now); }
+  else if (G.state === "run") { if (now >= G.release) go("fly", G.release); }
+  else if (G.state === "fly") {
+    if (!G.hit && !G.key && now >= G.arrive && now < G.arrive + 40 && live(now) && G.spin > 100 && G.spin < R.MIN_SWING) meet({ t: now, w: G.spin, err: 0, dir: null, block: true }, now);   // soft hands: a block
+    if (G.hit && !G.con && now >= G.hit.conT) touch(now);
+    if (G.con) { if (now - G.con.t > (G.key ? 60 : 130)) resolve(now); }       // the bat is fastest just after contact: wait for that before giving runs
+    else if (!G.hit && now >= G.arrive + (G.key ? 0 : R.WIN.edge * G.ball.win + 60 - Math.min(0, cfg.off))) resolve(now);
+  } else if (G.state === "after" && now - G.t > (G.res.duck ? 3100 : G.res.runs >= 4 ? 2600 : 1900)) {
+    if (G.log.length >= cfg.count || (G.res.out && cfg.out === "end")) finish(); else { nextBall(); hud(); }
+  }
+}
+function draw(now) {
+  g.save(); if (G.state === "after" && G.res.runs === 6 && now - G.t < 350 && !calmMotion) g.translate(Math.random() * 12 - 6, Math.random() * 12 - 6);
+  field(now); bowlerMan(now); stumps(11.4);
+  const bowled = G.state === "after" && G.res.out === "Bowled" ? Math.max(0, Math.min(1, (now - G.t - Math.max(0, 1.09 - G.res.p0) * G.ball.ms) / 260)) : 0;
+  drawBall(now, true); batter(now); stumps(0, bowled); drawBall(now, false); impact(now); ring(now); g.restore();
+  G.bits = G.bits.filter(b => b.y < H + 20); for (const b of G.bits) { b.x += b.vx; b.y += b.vy; b.a += .15; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c; g.fillRect(-5, -3, 10, 6); g.restore(); }
+  if (G.state === "wait") note(now - G.calm < 500 && G.lastSample ? "Hold the bat still" : R.BOWLERS[G.bowler].name + " is ready");
+  if (G.state === "run") note(cfg.type === "mix" ? "Watch the ball" : R.BALLS[G.ball.type].name + " coming");
+}
+(function loop() { const now = performance.now(); step(now); draw(now); drawLive(now); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gyro Cricket Bat</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+body{margin:0;background:#0f2a20;color:#fdf6dc;font:18px/1.55 "Avenir Next",system-ui,sans-serif}main{max-width:860px;margin:auto;padding:32px 20px 64px}
+h1{font-size:clamp(34px,7vw,58px);line-height:1.05;margin:0 0 8px}h2{margin:0 0 8px}video,img{width:100%;border-radius:12px;display:block;margin:14px 0;background:#fff}
+section{background:#16382b;border-radius:14px;padding:22px;margin:20px 0}a{color:#ffd25e}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 10px;border-bottom:1px solid #2f5a47}
+.go{display:inline-block;background:#ffc93c;color:#1b1b1b;font:700 19px "Avenir Next",system-ui,sans-serif;padding:13px 24px;border:0;border-radius:10px;text-decoration:none;cursor:pointer}.go:focus-visible{outline:3px solid #fff}
+</style></head><body><main>
+<h1>Gyro Cricket Bat</h1><p>Swing a real bat, hit the ball on screen. You need an ESP32, an MPU6050 sensor and 4 wires.</p>
+<video src="docs/gameplay.mp4" autoplay muted loop playsinline controls aria-label="Gameplay clip"></video>
+<p><a class="go" href="game/batting-test.html">Play now</a> &nbsp; No bat yet? Play with the Space, V and B keys.</p>
+<section><h2>1. Connect 4 wires</h2><p>Keep the USB unplugged while you do this.</p>
+<table><tr><th>ESP32</th><th>MPU6050</th></tr><tr><td>GND</td><td>GND</td></tr><tr><td>3V3 (never VIN or 5V)</td><td>VCC</td></tr><tr><td>D18</td><td>SDA</td></tr><tr><td>D19</td><td>SCL</td></tr></table>
+<img src="docs/wiring.png" alt="ESP32 and MPU6050 on a breadboard joined by four wires"><p><a href="Cricket-Bat-Build-Manual.pdf">Picture manual (PDF)</a></p></section>
+<section><h2>2. Put the code on the ESP32</h2><p>Plug the ESP32 into your computer with a USB <b>data</b> cable, then click Install and pick the port with "usbserial", "CP210x", "CH340" or "COM" in its name. This replaces the program that is on the board.</p>
+<esp-web-install-button manifest="firmware/manifest.json"><button class="go" slot="activate">Install</button><span slot="unsupported"><b>Please open this page in Chrome or Edge on a computer.</b></span><span slot="not-allowed"><b>This needs the https link, or localhost.</b></span></esp-web-install-button>
+<p>Stuck on "Connecting"? Hold the <b>BOOT</b> button on the ESP32 until it starts.</p></section>
+<section><h2>3. Play</h2><ol><li>Open the <a href="game/batting-test.html">game</a> and click <b>Connect bat (Bluetooth)</b>.</li><li>Choose <b>CricketBat</b>, then <b>Pair</b>. The dot turns green.</li><li>Hold the bat with its toe down by your back foot and press <b>Set my stance</b>.</li><li>Press <b>Start batting</b>.</li></ol>
+<p><b>Stay safe:</b> air swings only. Tape the boards and wires down firmly, and keep people, pets and screens well away.</p></section>
+<p><a href="https://github.com/Rmanjini/gyro-cricket-bat">Code and help on GitHub</a></p></main></body></html>

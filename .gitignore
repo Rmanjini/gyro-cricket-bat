@@ -1,0 +1,19 @@
+.DS_Store
+# Not ours to publish: the original Circuit Digest game, its sounds, pictures and recorded swings
+/BatSensor/
+/game/game.html
+/game/helicopter shot recorder.html
+/game/README - How to play.txt
+/game/*.mp3
+/game/sounds/
+/game/positives/
+/game/negatives/
+/game/js/art.js
+/game/js/detector.js
+/game/js/game.js
+/game/js/sounds.js
+/game/js/sounds2.js
+/mounting.png
+/wiring-diagram.png
+# May hold old Wi-Fi details
+/old-esp32-program-backup.bin
